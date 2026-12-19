@@ -542,7 +542,7 @@ function negFig(id,on,labels){var N=window.NEG.img,s=720/864;
    '<g role="button" tabindex="0" aria-label="'+NEG_NAME.head+'" data-z="head"><ellipse cx="404" cy="74" rx="104" ry="60" class="hit"/></g>'+
    '<g role="button" tabindex="0" aria-label="'+NEG_NAME.brow+'" data-z="brow"><ellipse cx="420" cy="228" rx="112" ry="30" class="hit"/></g>'+
    '<g role="button" tabindex="0" aria-label="'+NEG_NAME.hand+'" data-z="hand"><ellipse cx="490" cy="978" rx="150" ry="62" transform="rotate(6 490 978)" class="hit"/></g></svg>';
-  if(labels){h+='<span class="nlb" data-z="head" style="top:4%;left:70%">א · הקדקוד</span><span class="nlb" data-z="brow" style="top:22%;left:72%">ב · בין העיניים</span><span class="nlb" data-z="hand" style="top:88%;left:66%">ג · הזרוע</span>';}
+  if(labels){h+='<span class="nlb" data-z="head" style="top:4%;right:3%">א · הקדקוד</span><span class="nlb" data-z="brow" style="top:22%;right:3%">ב · בין העיניים</span><span class="nlb" data-z="hand" style="top:88%;right:3%">ג · הזרוע</span>';}
   return h+'</div>';}
 function negSet(root,on){root.querySelectorAll("img.ov").forEach(function(im){im.classList.toggle("on",!!on[im.getAttribute("data-z")]);});
   root.querySelectorAll("svg [data-z]").forEach(function(g){g.setAttribute("aria-pressed",String(!!on[g.getAttribute("data-z")]));g.classList.toggle("on",!!on[g.getAttribute("data-z")]);});
