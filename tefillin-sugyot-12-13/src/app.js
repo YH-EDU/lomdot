@@ -2,7 +2,7 @@
 "use strict";
 var T=window.TOPICS, LSP="tefillin1213:", $=function(id){return document.getElementById(id);};
 var QS={};T.forEach(function(t){t.qs.forEach(function(q,i){q.id=t.id+"-"+i;q.topic=t.id;QS[q.id]=q;});});
-var TN={mc:"רב־ברירה",tf:"נכון / לא נכון",bank:"מחסן מילים",match:"התאמה",sort:"מיון",order:"סידור",open:"כתיבה",fill:"השלמה",memory:"משחק זיכרון",scramble:"סדרו את המילים",letters:"אותיות מבולבלות"};
+var TN={mc:"רב־ברירה",tf:"נכון / לא נכון",bank:"מחסן מילים",match:"התאמה",sort:"מיון",order:"סידור",open:"כתיבה",fill:"השלמה",memory:"משחק זיכרון",scramble:"סדרו את המילים",letters:"אותיות מבולבלות",negaim:"משימת הנגעים"};
 var GAMES={memory:1,scramble:1,letters:1};
 var S=null;
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
@@ -144,7 +144,7 @@ function crumb(r,kind){var t=topicOf(r.t);var p=kind==="learn"?'<span class="pil
 function navRow(){var n=S.run.length,i=S.pos;return '<div class="navrow"><button class="btn" id="prev"'+(i===0?" disabled":"")+'>→ הקודם</button><span class="step">שלב '+(i+1)+' מתוך '+n+'</span><button class="btn primary" id="next">'+(i===n-1?"לסיום ←":"הבא ←")+'</button></div>';}
 function bindNav(){$("prev").onclick=function(){go(S.pos-1);};$("next").onclick=function(){go(S.pos+1);};}
 function gemHTML(rows){return '<div class="gem">'+rows.map(function(r){return '<p><span class="tg">'+esc(r[0])+'</span>'+esc(r[1])+'</p>';}).join("")+'</div>';}
-function renderLearn(r){var t=topicOf(r.t),L=t.learn;$("view").innerHTML='<article class="card">'+crumb(r,"learn")+'<h1>'+t.icon+' '+esc(L.title)+'</h1><p class="sub">'+(t.id==="z"?"":"סוגיה "+t.num+" · ")+t.daf+' — קראו את לשון הגמרא ואת ההסבר, ואז נתחיל.</p>'+gemHTML(L.gemara)+GHINT+'<ul class="points">'+L.points.map(function(p){return "<li>"+p+"</li>";}).join("")+'</ul>'+navRow()+'</article>';bindNav();$("next").textContent="לשאלות ←";applyGloss($("view").querySelector(".gem"),t.id);}
+function renderLearn(r){var t=topicOf(r.t),L=t.learn;$("view").innerHTML='<article class="card">'+crumb(r,"learn")+'<h1>'+t.icon+' '+esc(L.title)+'</h1><p class="sub">'+(t.id==="z"?"":"סוגיה "+t.num+" · ")+t.daf+' — קראו את לשון הגמרא ואת ההסבר, ואז נתחיל.</p>'+gemHTML(L.gemara)+GHINT+'<ul class="points">'+L.points.map(function(p){return "<li>"+p+"</li>";}).join("")+'</ul>'+(L.fig?'<div id="lfig"></div>':'')+navRow()+'</article>';bindNav();$("next").textContent="לשאלות ←";if(L.fig)negExplore($("lfig"));applyGloss($("view").querySelector(".gem"),t.id);}
 /* ---------- questions ---------- */
 function fb(kind,html){var e=$("fb");e.className="feedback "+kind;e.innerHTML=html;e.hidden=false;}
 function whyH(q){return q.why?'<span class="why">💬 '+esc(q.why)+'</span>':"";}
@@ -157,7 +157,7 @@ function renderQ(q0,r){r=r||S.run[S.pos];var a=recFor(q0,r),q=q0;if(r.fix){q=Obj
   $("view").innerHTML=h;bindNav();var guard=[].concat(q.opts||[]);
   if(q.quote&&!q.noGloss&&!GAMES[q.k]){var gq=$("view").querySelector(".quote");if(applyGloss(gq,q.topic,guard))gq.classList.add("has-gw");}
   var rq=$("view").querySelector(".refq");if(rq&&!q.noGloss){if(applyGloss(rq,q.topic,guard))rq.classList.add("has-gw");}
-  ({mc:qMC,tf:qMC,bank:qBank,match:qMatch,sort:qSort,order:qOrder,open:qOpen,fill:qFill,memory:gMem,scramble:gScr,letters:gLet})[q.k](q,a,$("body"),$("act"));}
+  ({mc:qMC,tf:qMC,bank:qBank,match:qMatch,sort:qSort,order:qOrder,open:qOpen,fill:qFill,memory:gMem,scramble:gScr,letters:gLet,negaim:qNeg})[q.k](q,a,$("body"),$("act"));if(q.fig){var fh=document.createElement("div");$("body").parentNode.insertBefore(fh,$("body"));negExplore(fh);}}
 var CUR=null;
 /* multiple choice + true/false */
 function qMC(q,a,body,act){var tf=q.k==="tf",opts,correct;
@@ -246,6 +246,80 @@ function gLet(q,a,body,act){a.w=a.w||0;a.err=a.err||0;
     body.innerHTML='<p class="lhint">מילה '+(a.w+1)+' מתוך '+q.items.length+' · רמז: <b>'+esc(it[1])+'</b> · טעויות: '+a.err+'</p><div class="tiles built">'+L.map(function(ch,i){return '<span class="tile l">'+(i<a.cur.length?esc(ch):"&nbsp;")+'</span>';}).join("")+'</div><div class="tiles">'+ord.map(function(i){return '<button class="tile l" data-i="'+i+'"'+(a.cur.indexOf(i)>=0?' style="visibility:hidden"':'')+'>'+esc(L[i])+'</button>';}).join("")+'</div>';
     body.querySelectorAll("[data-i]").forEach(function(b){b.onclick=function(){var i=+b.getAttribute("data-i");var need=L[a.cur.length];if(L[i]===need){a.cur.push(i);if(a.cur.length===L.length){a.w++;a.cur=[];toast("✔ "+it[0]+" = "+it[1]);if(a.w>=q.items.length){finish(q,a,a.err<=3?1:.5);fb("ok","🎉 כל המילים סודרו! "+a.err+" טעויות · +"+a.pts+" ⭐");}}save();draw();}else{a.err++;b.animate([{transform:"translateX(-6px)"},{transform:"translateX(6px)"},{transform:"none"}],{duration:250});save();var p=body.querySelector(".lhint");if(p)p.innerHTML=p.innerHTML.replace(/טעויות: \d+/,"טעויות: "+a.err);}};});}
   draw();if(a.done)fb("ok","✔ המשחק הושלם · +"+a.pts+" ⭐");}
+
+
+/* ---------- דמות הנגעים + משימת הנגעים (סוגיה יג) ---------- */
+var NEG_BOX={armPatch:[334,915,313,127],armHairs:[334,915,313,127],head:[304,19,200,110],glabPatch:[313,201,217,55],brows:[313,201,217,55]};
+var NEG_ZONE={hand:["armPatch","armHairs"],head:["head"],brow:["glabPatch","brows"]};
+var NEG_NAME={head:"הקדקוד — מקום השיער",brow:"בין העיניים",hand:"הזרוע — עור עם שיער"};
+function negFig(id,on,labels){var N=window.NEG.img,s=720/864;
+  var h='<div class="nfig" id="'+id+'" dir="ltr"><img class="base" alt="דמות הנגעים: איש עם שיער וזקן, זרוע עם שיער" draggable="false" src="'+N.base+'">';
+  Object.keys(NEG_BOX).forEach(function(k){var b=NEG_BOX[k],z=Object.keys(NEG_ZONE).filter(function(zz){return NEG_ZONE[zz].indexOf(k)>=0;})[0];
+    h+='<img class="ov'+(on[z]?" on":"")+'" data-k="'+k+'" data-z="'+z+'" alt="" aria-hidden="true" draggable="false" style="left:'+(b[0]*100/864)+'%;top:'+(b[1]*100/1152)+'%;width:'+(b[2]*100/864)+'%" src="'+N[k]+'">';});
+  h+='<svg viewBox="0 0 864 1152" aria-label="שלושה אזורים בדמות: הקדקוד, בין העיניים והזרוע">'+
+   '<g role="button" tabindex="0" aria-label="'+NEG_NAME.head+'" data-z="head"><ellipse cx="404" cy="74" rx="104" ry="60" class="hit"/></g>'+
+   '<g role="button" tabindex="0" aria-label="'+NEG_NAME.brow+'" data-z="brow"><ellipse cx="420" cy="228" rx="112" ry="30" class="hit"/></g>'+
+   '<g role="button" tabindex="0" aria-label="'+NEG_NAME.hand+'" data-z="hand"><ellipse cx="490" cy="978" rx="150" ry="62" transform="rotate(6 490 978)" class="hit"/></g></svg>';
+  if(labels){h+='<span class="nlb" data-z="head" style="top:4%;left:70%">א · הקדקוד</span><span class="nlb" data-z="brow" style="top:22%;left:72%">ב · בין העיניים</span><span class="nlb" data-z="hand" style="top:88%;left:66%">ג · הזרוע</span>';}
+  return h+'</div>';}
+function negSet(root,on){root.querySelectorAll("img.ov").forEach(function(im){im.classList.toggle("on",!!on[im.getAttribute("data-z")]);});
+  root.querySelectorAll("svg [data-z]").forEach(function(g){g.setAttribute("aria-pressed",String(!!on[g.getAttribute("data-z")]));g.classList.toggle("on",!!on[g.getAttribute("data-z")]);});
+  root.querySelectorAll(".nlb").forEach(function(l){l.classList.toggle("on",!!on[l.getAttribute("data-z")]);});}
+function negBind(root,on,after){function tg(z){on[z]=!on[z];negSet(root,on);if(after)after(z);}
+  root.querySelectorAll("svg [data-z]").forEach(function(g){g.addEventListener("click",function(){tg(g.getAttribute("data-z"));});
+    g.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();tg(g.getAttribute("data-z"));}});});
+  root.querySelectorAll(".nlb").forEach(function(l){l.addEventListener("click",function(){tg(l.getAttribute("data-z"));});});}
+/* דמות לחקירה חופשית — בכרטיס התזכורת ובשאלות המסומנות fig:1 */
+function negExplore(host){if(!host||!window.NEG)return;var on={};
+  host.innerHTML='<div class="nexplore"><div class="nfigwrap">'+negFig("nx"+Math.random().toString(36).slice(2,7),on,true)+'</div><div class="nside"><b>🔎 דמות הנגעים — לחצו על האזורים</b><p>לחצו על <b>הקדקוד</b>, על <b>בין העיניים</b> ועל <b>הזרוע</b> כדי לראות את סימני הנגע בכל מקום.</p><div class="nlegend"><span><i class="w"></i>שער לבן — בעור (בשר)</span><span><i class="y"></i>שער צהוב — במקום שיער</span></div><div class="nseen" id="nseen-'+Math.random().toString(36).slice(2,6)+'"></div></div></div>';
+  var root=host.querySelector(".nfig"),seen=host.querySelector(".nseen");
+  function upd(){seen.innerHTML=["head","brow","hand"].map(function(z){return '<span class="'+(on[z]?"on":"")+'">'+(on[z]?"✔ ":"○ ")+NEG_NAME[z]+'</span>';}).join("");}
+  negBind(root,on,upd);upd();}
+/* המשימה */
+var NM_SIGN=[["לבן","שער לבן"],["צהוב","שער צהוב"]];
+var NM_ROWS=[["hand","ג · הזרוע"],["head","א · הקדקוד"],["brow","ב · בין העיניים"]];
+var NM_CNT=[["brow","ב · בין העיניים"],["head","א · הקדקוד"],["hand","ג · הזרוע"]];
+function qNeg(q,a,body,act){
+  a.on=a.on||{};a.seen=a.seen||{};a.sg=a.sg||{};a.cn=a.cn||{};
+  var marks=null;
+  function explored(){return ["head","brow","hand"].every(function(z){return a.seen[z];});}
+  function sgOk(z){var want=q.signs[z],got=a.sg[z]||[];return want.length===got.length&&want.every(function(x){return got.indexOf(x)>=0;});}
+  function draw(){
+    var h='<div class="nmission"><div class="nfigwrap">'+negFig("nmfig",a.on,true)+'<p class="nfigtip">לחצו על אזור בדמות כדי להציג או להסתיר את סימני הנגע שבו.</p></div><div class="nstages">';
+    /* stage 1 */
+    h+='<section class="nstage"><h3><span class="sn">1</span> חקרו את הדמות</h3><p class="ninst">לחצו על שלושת האזורים בדמות וגלו אילו סימנים מופיעים בכל אחד.</p><div class="nseen">'+["head","brow","hand"].map(function(z){return '<span class="'+(a.seen[z]?"on":"")+'">'+(a.seen[z]?"✔ ":"○ ")+NEG_NAME[z]+'</span>';}).join("")+'</div></section>';
+    var lock=!explored()&&!a.done;
+    h+='<div class="nlock'+(lock?"":" open")+'">';
+    if(lock)h+='<p class="nlocked">🔒 השלבים הבאים ייפתחו אחרי שתחקרו את שלושת האזורים.</p>';
+    /* stage 2 */
+    h+='<section class="nstage"><h3><span class="sn">2</span> אילו סימני נגע יש בכל מקום?</h3><p class="ninst">סמנו בכל שורה את כל הסימנים שמופיעים שם (אפשר יותר מאחד).</p><div class="nsg">'+NM_ROWS.map(function(r){var z=r[0],got=a.sg[z]||[];
+      var m=marks?(sgOk(z)?" ok":" bad"):"";
+      return '<div class="sgrow'+m+'"><span class="t">'+r[1]+'</span><span class="sgb">'+NM_SIGN.map(function(s){return '<button class="cb sg-'+s[0]+(got.indexOf(s[0])>=0?" on":"")+'" data-z="'+z+'" data-s="'+s[0]+'"'+(lock?" disabled":"")+'><i class="'+(s[0]==="לבן"?"w":"y")+'"></i>'+s[1]+'</button>';}).join("")+'</span></div>';}).join("")+'</div></section>';
+    /* stage 3 */
+    h+='<section class="nstage"><h3><span class="sn">3</span> כמה סוגי סימנים — כלומר כמה סוגי נגעים — יש בכל מקום?</h3><div class="ncnt">'+NM_CNT.map(function(r){var z=r[0];var m=marks?(a.cn[z]===q.counts[z]?" ok":" bad"):"";
+      return '<div class="sgrow'+m+'"><span class="t">'+r[1]+'</span><span class="sgb">'+[1,2].map(function(n){return '<button class="cb num'+(a.cn[z]===n?" on":"")+'" data-cz="'+z+'" data-n="'+n+'"'+(lock?" disabled":"")+'>'+n+'</button>';}).join("")+'</span></div>';}).join("")+'</div></section>';
+    /* stage 4 */
+    var o=shuf(q.opts.map(function(x,i){return i;}),"o-"+q.id),correct=o.indexOf(0);
+    h+='<section class="nstage"><h3><span class="sn">4</span> '+esc(q.conc)+'</h3><div class="opts">'+o.map(function(oi,i){var m="";if(marks){if(oi===0)m=" right";else if(a.cc===oi)m=" wrong";}
+      return '<button class="opt'+(a.cc===oi?" sel":"")+m+'" data-cc="'+oi+'"'+(lock||a.done?" disabled":"")+'><span class="L">'+"אבגד"[i]+'</span><span>'+esc(q.opts[oi])+'</span></button>';}).join("")+'</div></section>';
+    h+='</div></div></div>';
+    body.innerHTML=h;
+    var root=body.querySelector(".nfig");
+    negBind(root,a.on,function(z){a.seen[z]=true;save();if(explored())draw();else{body.querySelector(".nseen").innerHTML=["head","brow","hand"].map(function(zz){return '<span class="'+(a.seen[zz]?"on":"")+'">'+(a.seen[zz]?"✔ ":"○ ")+NEG_NAME[zz]+'</span>';}).join("");}});
+    body.querySelectorAll("[data-s]").forEach(function(b){b.onclick=function(){if(a.done)return;var z=b.getAttribute("data-z"),s=b.getAttribute("data-s"),g=a.sg[z]||(a.sg[z]=[]);var i=g.indexOf(s);if(i>=0)g.splice(i,1);else g.push(s);marks=null;save();draw();};});
+    body.querySelectorAll("[data-cz]").forEach(function(b){b.onclick=function(){if(a.done)return;a.cn[b.getAttribute("data-cz")]=+b.getAttribute("data-n");marks=null;save();draw();};});
+    body.querySelectorAll("[data-cc]").forEach(function(b){b.onclick=function(){if(a.done)return;a.cc=+b.getAttribute("data-cc");marks=null;save();draw();};});
+  }
+  draw();
+  twoTry(q,a,act,function(){
+      if(!explored())return null;
+      if(!NM_ROWS.every(function(r){return (a.sg[r[0]]||[]).length>0;}))return null;
+      if(!NM_CNT.every(function(r){return a.cn[r[0]];}))return null;
+      if(a.cc===undefined)return null;
+      return NM_ROWS.every(function(r){return sgOk(r[0]);})&&NM_CNT.every(function(r){return a.cn[r[0]]===q.counts[r[0]];})&&a.cc===0;},
+    function(final){marks=1;draw();},
+    function(){NM_ROWS.forEach(function(r){a.sg[r[0]]=q.signs[r[0]].slice();});NM_CNT.forEach(function(r){a.cn[r[0]]=q.counts[r[0]];});a.cc=0;["head","brow","hand"].forEach(function(z){a.on[z]=true;});draw();});
+}
 
 /* ---------- click-to-translate (מותאם מהמנגנון שבאתר: .gw + בועת תרגום) ---------- */
 function isL(c){return !!c&&/[\u05D0-\u05EA\u0591-\u05C7]/.test(c);}
