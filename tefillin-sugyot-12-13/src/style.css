@@ -228,3 +228,6 @@ body.is-fs .topbar{box-shadow:none}
 .cb.num{min-width:44px}
 .opt.sel:not(.right):not(.wrong){border-color:var(--navy);background:#e7eef9}
 @media (max-width:760px){.nexplore,.nmission{flex-direction:column;align-items:stretch}.nfigwrap,.nmission .nfigwrap{flex-basis:auto;max-width:300px;width:100%;margin:0 auto;position:static}.nfig .nlb{font-size:.66rem;padding:0 7px}}
+.fhint{margin:6px 0 8px;color:var(--muted);font-size:.9rem;font-weight:700}
+.ocheck{margin-top:10px;background:#f3f7fd;border:1.5px solid #c4d5ef;border-radius:12px;padding:10px 14px}
+.ocheck ul{margin:4px 0 0;padding-inline-start:20px}.ocheck li{margin:3px 0}

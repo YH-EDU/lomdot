@@ -18,7 +18,7 @@ function confetti(){var c=["#ffd166","#1f7a4d","#1f4e8c","#c2410c","#7c3aed"];fo
    שמירה: מפתח לכל תלמיד = LSP + שם מנורמל. נשמר אחרי כל פעולה, כולל המיקום בלומדה.
    מזהי שאלות קבועים (id בקובץ התוכן) — בנייה מחדש של התוכן לא מוחקת התקדמות.
    איפוס — רק בכפתור "התחל מחדש" (כללי או ליחידה) עם אישור. */
-var VER=2;
+var VER=3;
 function normName(n){return nz(n).toLowerCase();}
 function key(n){return LSP+normName(n);}
 function save(){if(!S)return;S.v=VER;S.savedAt=Date.now();try{localStorage.setItem(key(S.name),JSON.stringify(S));localStorage.setItem(LSP+"last",S.name);}catch(e){}}
@@ -30,7 +30,7 @@ function loadState(name){var st=null;try{st=JSON.parse(localStorage.getItem(key(
 function migrate(st){ /* v1 → v2: אותם מזהים (f-0…z-4) כמו בגרסה החיה, רק משלימים שדות חסרים */
   st.ans=st.ans||{};st.run=(st.run||[]).filter(function(r){return r.k!=="q"||QS[r.id];});st.pos=Math.min(st.pos||0,st.run.length);
   st.seed=st.seed||newSeed();if(!st.seeds){st.seeds={};T.forEach(function(t){st.seeds[t.id]=st.seed;});}
-  st.fixd=st.fixd||{};st.attempt=st.attempt||1;if(!st.v||st.v<2){st.run=st.run.length?addSums(st.run):st.run;}st.v=VER;return st;}
+  st.fixd=st.fixd||{};st.attempt=st.attempt||1;if(!st.v||st.v<3){st.run=[];st.pos=0;st.mode="home";}st.v=VER;return st;}
 function addSums(run){var out=[];run.forEach(function(r,i){out.push(r);var nx=run[i+1];if(r.k==="q"&&(!nx||nx.t!==r.t))out.push({k:"sum",t:r.t});});return out;}
 function savedNames(){var a=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k.indexOf(LSP)===0&&k!==LSP+"last"){var st=JSON.parse(localStorage.getItem(k)||"null");if(st&&st.name)a.push({name:st.name,at:st.savedAt||0});}}}catch(e){}return a.sort(function(x,y){return y.at-x.at;});}
 function login(name,resume){name=String(name||"").replace(/\s+/g," ").trim();if(!name){toast("כתבו את השם שלכם");return;}var st=loadState(name);
@@ -49,12 +49,25 @@ function topicStats(tid){var t=topicOf(tid),n=t.qs.length,o={n:n,done:0,right:0,
 function allStats(){var o={n:0,done:0,right:0,wrong:0,pts:0,fpts:0,max:0};T.forEach(function(t){var s=topicStats(t.id);["n","done","right","wrong","pts","fpts","max"].forEach(function(k){o[k]+=s[k];});});o.complete=o.done===o.n;o.grade=Math.round(100*o.fpts/o.max);o.orig=Math.round(100*o.pts/o.max);return o;}
 function runStats(){var o={n:0,done:0,right:0};S.run.forEach(function(r){if(r.k==="q"&&!r.fix){o.n++;var a=S.ans[r.id];if(a&&a.done){o.done++;if(a.sc>0)o.right++;}}});return o;}
 function fixIds(tid){var f=S.fixd[tid];return f?f.ids:[];}
-function buildRun(tids){var run=[];tids.forEach(function(tid){var t=topicOf(tid);run.push({k:"learn",t:tid});var qs=shuf(t.qs.map(function(q){return q.id;}),"run-"+tid,seedOf(tid));qs.forEach(function(id){run.push({k:"q",t:tid,id:id});});run.push({k:"sum",t:tid});
+function buildRun(tids){var run=[];tids.forEach(function(tid){var t=topicOf(tid);
+    if(t.stages&&t.stages.length){
+      t.stages.forEach(function(st,si){
+        if(!st.noCard)run.push({k:"learn",t:tid,si:si});
+        var ids=t.qs.filter(function(q){return (q.st||0)===si;}).map(function(q){return q.id;});
+        if(!st.keepOrder)ids=shuf(ids,"run-"+tid+"-"+si,seedOf(tid));
+        ids.forEach(function(id){run.push({k:"q",t:tid,id:id});});
+      });
+    }else{
+      run.push({k:"learn",t:tid});
+      var qs=shuf(t.qs.map(function(q){return q.id;}),"run-"+tid,seedOf(tid));
+      qs.forEach(function(id){run.push({k:"q",t:tid,id:id});});
+    }
+    run.push({k:"sum",t:tid});
     var f=S.fixd[tid];if(f&&f.ids.length){f.ids.forEach(function(id){run.push({k:"q",t:tid,id:id,fix:1});});run.push({k:"sum",t:tid,post:1});}});return run;}
 function firstOpen(run,tid){for(var i=0;i<run.length;i++){var r=run[i];if(tid&&r.t!==tid)continue;if(r.k==="q"){var a=S.ans[r.id];if(r.fix?!(a&&a.fix&&a.fix.done):!(a&&a.done))return i;}}return -1;}
 /* פתיחת יחידה/ריצה — לעולם לא מוחקת תשובות */
-function startRun(tids){S.run=buildRun(tids);var i=firstOpen(S.run);if(i<0)i=0;else if(i===1&&!S.ans[S.run[1].id])i=0;S.pos=i;S.mode="run";save();closeMenu();render();window.scrollTo(0,0);}
-function openUnit(tid){var li=S.run.findIndex(function(r){return r.t===tid&&r.k==="learn";});if(li<0)return startRun([tid]);var i=firstOpen(S.run,tid);S.mode="run";closeMenu();if(i<0){var si=S.run.findIndex(function(r){return r.t===tid&&r.k==="sum";});go(si>=0?si:li);}else go(S.ans[S.run[i].id]?i:(i===li+1?li:i));}
+function startRun(tids){S.run=buildRun(tids);var i=firstOpen(S.run);if(i<0)i=0;else if(i>0&&S.run[i-1].k==="learn"&&!S.ans[S.run[i].id])i=i-1;S.pos=i;S.mode="run";save();closeMenu();render();window.scrollTo(0,0);}
+function openUnit(tid){var li=S.run.findIndex(function(r){return r.t===tid&&r.k==="learn";});if(li<0)return startRun([tid]);var i=firstOpen(S.run,tid);S.mode="run";closeMenu();if(i<0){var si=S.run.findIndex(function(r){return r.t===tid&&r.k==="sum";});go(si>=0?si:li);}else{if(i>0&&S.run[i-1].k==="learn"&&S.run[i-1].t===tid&&!S.ans[S.run[i].id])i=i-1;go(i);}}
 function wipeUnit(tid){topicOf(tid).qs.forEach(function(q){delete S.ans[q.id];});delete S.fixd[tid];S.seeds[tid]=newSeed();}
 function restartUnits(tids,msg){if(!confirm(msg))return false;tids.forEach(wipeUnit);S.attempt=(S.attempt||1)+1;delete S.finalAt;startRun(tids);toast("מתחילים מחדש! בהצלחה 💪");return true;}
 function weak(){var w=T.filter(function(t){var s=topicStats(t.id);return s.complete&&s.fpct<75;}).map(function(t){return t.id;});return w;}
@@ -144,7 +157,14 @@ function crumb(r,kind){var t=topicOf(r.t);var p=kind==="learn"?'<span class="pil
 function navRow(){var n=S.run.length,i=S.pos;return '<div class="navrow"><button class="btn" id="prev"'+(i===0?" disabled":"")+'>→ הקודם</button><span class="step">שלב '+(i+1)+' מתוך '+n+'</span><button class="btn primary" id="next">'+(i===n-1?"לסיום ←":"הבא ←")+'</button></div>';}
 function bindNav(){$("prev").onclick=function(){go(S.pos-1);};$("next").onclick=function(){go(S.pos+1);};}
 function gemHTML(rows){return '<div class="gem">'+rows.map(function(r){return '<p><span class="tg">'+esc(r[0])+'</span>'+esc(r[1])+'</p>';}).join("")+'</div>';}
-function renderLearn(r){var t=topicOf(r.t),L=t.learn;$("view").innerHTML='<article class="card">'+crumb(r,"learn")+'<h1>'+t.icon+' '+esc(L.title)+'</h1><p class="sub">'+(t.id==="z"?"":"סוגיה "+t.num+" · ")+t.daf+' — קראו את לשון הגמרא ואת ההסבר, ואז נתחיל.</p>'+gemHTML(L.gemara)+GHINT+'<ul class="points">'+L.points.map(function(p){return "<li>"+p+"</li>";}).join("")+'</ul>'+(L.fig?'<div id="lfig"></div>':'')+navRow()+'</article>';bindNav();$("next").textContent="לשאלות ←";if(L.fig)negExplore($("lfig"));applyGloss($("view").querySelector(".gem"),t.id);}
+function renderLearn(r){var t=topicOf(r.t),L=t.learn,rows=L.gemara,stageTag="";
+  if(t.stages&&r.si!==undefined&&t.stages[r.si]){
+    L=t.stages[r.si];
+    rows=L.gemara.map(function(i){return t.learn.gemara[i];});
+    var cards=t.stages.filter(function(x){return !x.noCard;});
+    if(cards.length>1)stageTag=" · חלק "+(cards.indexOf(L)+1)+" מתוך "+cards.length;
+  }
+  $("view").innerHTML='<article class="card">'+crumb(r,"learn")+'<h1>'+t.icon+' '+esc(L.title)+'</h1><p class="sub">'+(t.id==="z"?"":"סוגיה "+t.num+" · ")+t.daf+stageTag+' — קראו את לשון הגמרא ואת ההסבר, ואז נתחיל.</p>'+gemHTML(rows)+GHINT+'<ul class="points">'+L.points.map(function(p){return "<li>"+p+"</li>";}).join("")+'</ul>'+(L.fig?'<div id="lfig"></div>':'')+navRow()+'</article>';bindNav();$("next").textContent="לשאלות ←";if(L.fig)negExplore($("lfig"));applyGloss($("view").querySelector(".gem"),t.id);}
 /* ---------- questions ---------- */
 function fb(kind,html){var e=$("fb");e.className="feedback "+kind;e.innerHTML=html;e.hidden=false;}
 function whyH(q){return q.why?'<span class="why">💬 '+esc(q.why)+'</span>':"";}
@@ -214,14 +234,15 @@ function qOrder(q,a,body,act){a.o=a.o||shufNot(q.items.map(function(x,i){return 
   function mv(p,d){if(a.done)return;var t=p+d;if(t<0||t>=a.o.length)return;var x=a.o[p];a.o[p]=a.o[t];a.o[t]=x;marks=null;save();draw();}
   draw();twoTry(q,a,act,function(){return a.o.every(function(ix,p){return ix===p;});},function(){marks=1;draw();},function(){a.o=q.items.map(function(x,i){return i;});draw();});}
 /* fill-in */
-function qFill(q,a,body,act){body.innerHTML='<div class="fillrow"><span>'+esc(q.before)+'</span><input id="fin" autocomplete="off" value="'+esc(a.v||"")+'"'+(a.done?" disabled":"")+'><span>'+esc(q.after||"")+'</span></div>';var inp=$("fin");
+function qFill(q,a,body,act){body.innerHTML='<div class="fillrow"><span>'+esc(q.before)+'</span><input id="fin" autocomplete="off" value="'+esc(a.v||"")+'"'+(a.done?" disabled":"")+'><span>'+esc(q.after||"")+'</span></div>'+(q.hint?'<p class="fhint">💡 '+esc(q.hint)+'</p>':'');var inp=$("fin");
   function ok(v){var n=nz(v).replace(/ /g,"");return q.alts.some(function(x){return nz(x).replace(/ /g,"")===n;});}
   twoTry(q,a,act,function(){a.v=inp.value;if(!nz(a.v))return null;return ok(a.v);},function(){inp.style.borderColor=a.done&&a.sc>0||ok(inp.value)?"var(--ok)":"var(--bad)";if(a.done)inp.disabled=true;},function(){inp.value=q.alts[0]==="ה"?"ה׳":q.alts[0];inp.disabled=true;});
   inp.onkeydown=function(e){if(e.key==="Enter"&&$("chk"))$("chk").click();};}
 /* open writing */
-function qOpen(q,a,body,act){body.innerHTML='<textarea id="otx" placeholder="כתבו כאן את התשובה שלכם..."'+(a.shown?" disabled":"")+'>'+esc(a.v||"")+'</textarea><div id="omodel"></div>';var tx=$("otx");tx.oninput=function(){a.v=tx.value;save();};
+function qOpen(q,a,body,act){body.innerHTML=(q.hint?'<p class="fhint">💡 '+esc(q.hint)+'</p>':'')+'<textarea id="otx" placeholder="כתבו כאן את התשובה שלכם..."'+(a.shown?" disabled":"")+'>'+esc(a.v||"")+'</textarea><div id="omodel"></div>';var tx=$("otx");tx.oninput=function(){a.v=tx.value;save();};
   function show(){var t=nz(a.v),hits=q.kw.map(function(g){return g.some(function(k){return t.indexOf(nz(k))>=0;});});var hc=hits.filter(Boolean).length;
-    $("omodel").innerHTML='<div class="kw">'+q.kw.map(function(g,i){return '<span class="'+(hits[i]?"y":"n")+'">'+(hits[i]?"✔ ":"○ ")+esc(g[0])+'</span>';}).join("")+'</div><div class="model"><b>תשובה לדוגמה:</b> '+esc(q.model)+'</div>'+(a.done?'':'<p style="margin:10px 0 0;font-weight:800">השוו את התשובה שלכם לתשובה לדוגמה — איך הלך?</p><div class="self"><button class="btn" data-s="1">✅ הבנתי</button><button class="btn" data-s=".5">🤏 חלקית</button><button class="btn" data-s="0">🔁 עוד לא</button></div>');
+    var chk=q.check&&q.check.length?'<div class="ocheck"><b>בדקו את עצמכם:</b><ul>'+q.check.map(function(c){return '<li>'+esc(c)+'</li>';}).join("")+'</ul></div>':'';
+    $("omodel").innerHTML='<div class="kw">'+q.kw.map(function(g,i){return '<span class="'+(hits[i]?"y":"n")+'">'+(hits[i]?"✔ ":"○ ")+esc(g[0])+'</span>';}).join("")+'</div><div class="model"><b>תשובה לדוגמה:</b> '+esc(q.model)+'</div>'+chk+(a.done?'':'<p style="margin:10px 0 0;font-weight:800">השוו את התשובה שלכם לתשובה לדוגמה — איך הלך?</p><div class="self"><button class="btn" data-s="1">✅ הבנתי</button><button class="btn" data-s=".5">🤏 חלקית</button><button class="btn" data-s="0">🔁 עוד לא</button></div>');
     fb(hc===q.kw.length?"ok":hc?"warn":"info",hc===q.kw.length?"👍 כל מילות המפתח מופיעות בתשובה שלכם.":hc?"כתבתם חלק ממילות המפתח ("+hc+" מתוך "+q.kw.length+"). בדקו מה חסר.":"לא מצאתי מילות מפתח בתשובה — השוו לתשובה לדוגמה.");
     if(a.done){fb(a.sc===1?"ok":a.sc>0?"warn":"info","הערכה עצמית: "+(a.sc===1?"✅ הבנתי":a.sc>0?"🤏 חלקית":"🔁 עוד לא")+" · +"+a.pts+" ⭐");}
     $("omodel").querySelectorAll("[data-s]").forEach(function(b){b.onclick=function(){finish(q,a,+b.getAttribute("data-s"));show();};});}
