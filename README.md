@@ -8,6 +8,7 @@
 |---|---|
 | זמן התפילין ויד שמאל — סוגיות ו–יא (מנחות לו ע״ב – לז ע״א) | https://yh-edu.github.io/lomdot/tefillin-sugyot-6-11/ |
 | מקום הנחת התפילין — סוגיות יב–יג (מנחות לז ע״א–ב) | https://yh-edu.github.io/lomdot/tefillin-sugyot-12-13/ |
+| הלכה יומית — חזרה למבחן מס׳ 2 (שאלות 31–60) | https://yh-edu.github.io/lomdot/halacha-yomit-test-2/ |
 
 ## איך מוסיפים לומדה
 1. יוצרים תיקייה חדשה עם שם באנגלית (למשל `berachot-perek-1`) ושמים בה `index.html`.
